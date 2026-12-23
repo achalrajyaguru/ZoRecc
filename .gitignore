@@ -1,0 +1,14 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+
+# The Kaggle dataset is ~500 MB; download it yourself (see README).
+zomato.csv
+*.db
+reports/
+
+# Local copy of the raw dataset
+data/
