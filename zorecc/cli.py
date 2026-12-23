@@ -1,4 +1,4 @@
-"""Command line entry point: `zorecc build | gaps | area | check | similar | find | report | sql`."""
+"""Command line entry point: `zorecc build | gaps | area | check | site | similar | find | report | sql`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 
 import pandas as pd
 
-from . import clean, opportunity, recommend, report, store
+from . import clean, opportunity, recommend, report, site, store
 
 DEFAULT_DB = os.environ.get("ZORECC_DB", "zorecc.db")
 
@@ -53,6 +53,9 @@ def main(argv=None) -> int:
     p.add_argument("--area", required=True)
     p.add_argument("--cuisine", required=True)
     p.add_argument("--cost", type=float, help="your planned price for two, in rupees")
+
+    p = sub.add_parser("site", help="build the interactive dashboard (one HTML file)")
+    p.add_argument("--out", default="docs", help="output folder (default: docs)")
 
     p = sub.add_parser("report", help="write charts and a markdown summary")
     p.add_argument("--out", default="reports", help="output folder (default: reports)")
@@ -107,6 +110,9 @@ def main(argv=None) -> int:
             if len(r["rivals"]):
                 print("\nWho you'd be up against:")
                 _print(r["rivals"].head(10))
+        elif args.command == "site":
+            path = site.write(store.load(args.db), args.out)
+            print(f"Wrote {path} ({path.stat().st_size / 1024:,.0f} KB)")
         elif args.command == "report":
             files = report.write(store.load(args.db), args.out)
             print(f"Wrote {len(files)} files to {args.out}/")
