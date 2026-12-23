@@ -20,3 +20,8 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
       - run: pytest -q
+      - name: Run the CLI on the sample data
+        run: |
+          zorecc --db /tmp/z.db build tests/fixtures/sample_zomato.csv
+          zorecc --db /tmp/z.db similar "Pasta Piazza"
+          zorecc --db /tmp/z.db report --out /tmp/reports
