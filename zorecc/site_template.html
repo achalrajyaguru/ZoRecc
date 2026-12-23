@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZoRecc · Where to open what in Bangalore</title>
+<meta name="description" content="Opportunity scores for opening a restaurant in Bangalore: which cuisine is under-served in which neighbourhood, built from 12,499 Zomato listings.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236366f1'/%3E%3Cpath d='M9 10h14L9 22h14' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  /*
+   * A plain, dense BI layout: filters on the left, KPI tiles, ranked list,
+   * price-band chart, heatmap, idea checker, method. Dark by default with a
+   * light theme on the same tokens. No external requests.
+   */
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel-2: #172033;
+    --border: #232c3d;
+    --text: #e6e9ef;
+    --muted: #96a0b2;
+    --faint: #6b7588;
+    --accent: #6366f1;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --v0: #22c55e; /* gap, loved */
+    --v1: #f59e0b; /* gap, pricey */
+    --v2: #38bdf8; /* open, niche */
+    --v3: #a78bfa; /* crowded, beatable */
+    --v4: #64748b; /* crowded, strong */
+    --radius: 10px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  [data-theme="light"] {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --panel-2: #f1f3f7;
+    --border: #e2e6ed;
+    --text: #111827;
+    --muted: #5b6474;
+    --faint: #8a93a3;
+    --accent: #4f46e5;
+    --accent-soft: rgba(79, 70, 229, 0.1);
+    --v0: #16a34a;
+    --v1: #d97706;
+    --v2: #0284c7;
+    --v3: #7c3aed;
+    --v4: #64748b;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--font);
+    font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  a { color: var(--accent); }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: var(--accent); color: #fff; }
+
+  .app { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
+
+  /* ---------- Sidebar ---------- */
+  aside {
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 20px 18px; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; margin-bottom: 24px; }
+  .logo-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; }
+  .field { margin-bottom: 16px; }
+  .field > label, .field > legend { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  select, input[type="number"] {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; appearance: none;
+  }
+  select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+    background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px;
+  }
+  fieldset { border: 0; }
+  .check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: 13px; cursor: pointer; }
+  .check input { margin-top: 3px; accent-color: var(--accent); }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; margin-top: 5px; }
+  .reset { width: 100%; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 7px; cursor: pointer; color: var(--muted); }
+  .reset:hover { color: var(--text); border-color: var(--muted); }
+  .filters-box > summary { display: none; }
+  .note { font-size: 12px; color: var(--faint); margin-top: 22px; line-height: 1.55; }
+
+  /* ---------- Main ---------- */
+  main { padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin-top: 2px; max-width: 72ch; }
+  .theme { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+  .theme:hover { color: var(--text); }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
+  .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; letter-spacing: -0.01em; }
+  .kpi .delta { font-size: 12px; color: var(--faint); margin-top: 2px; }
+  .delta .up { color: var(--v0); } .delta .down { color: var(--v1); }
+
+  .row2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; }
+  .panel h2 { font-size: 14px; font-weight: 650; }
+  .panel .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+
+  /* Ranked opportunities */
+  .rank { list-style: none; }
+  .rank li + li { border-top: 1px solid var(--border); }
+  .rank button {
+    width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr) 132px 34px; gap: 10px; align-items: center;
+    padding: 8px 4px; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 6px;
+  }
+  .rank button:hover { background: var(--panel-2); }
+  .rank .n { color: var(--faint); font-size: 12px; }
+  .rank .what { min-width: 0; }
+  .rank .what b { font-weight: 600; }
+  .rank .what span { color: var(--muted); }
+  .rank .meta { display: block; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .rank .score { font-weight: 700; text-align: right; }
+  .empty { color: var(--muted); padding: 18px 4px; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); white-space: nowrap; }
+  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+  /* Price bands */
+  .bands { display: grid; gap: 12px; }
+  .band-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 12px; }
+  .band-row .lbl { color: var(--muted); }
+  .pair { display: grid; gap: 3px; }
+  .pair div { display: flex; align-items: center; gap: 8px; }
+  .pair .b { height: 10px; border-radius: 2px; min-width: 2px; }
+  .pair .supply { background: var(--faint); }
+  .pair .demand { background: var(--accent); }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  .insight { margin-top: 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; }
+  .insight b { color: var(--text); }
+
+  /* Heatmap */
+  .heat-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--border); border-radius: 8px; }
+  table.heat { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  .heat th { position: sticky; background: var(--panel); z-index: 1; font-weight: 600; color: var(--muted); }
+  .heat thead th { top: 0; height: 92px; vertical-align: bottom; padding: 0 0 8px; min-width: 44px; border-bottom: 1px solid var(--border); }
+  .heat thead th span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+  .heat tbody th { left: 0; text-align: left; padding: 0 12px; white-space: nowrap; border-right: 1px solid var(--border); z-index: 2; }
+  .heat thead th:first-child { left: 0; z-index: 3; }
+  .heat td { padding: 2px; }
+  .heat td button {
+    width: 40px; height: 28px; border: 0; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px;
+    background: color-mix(in oklab, var(--accent) var(--p), var(--panel-2));
+  }
+  .heat td button.hot { color: #fff; }
+  .heat td button:hover { outline: 2px solid var(--text); outline-offset: -2px; }
+  .heat td .none { display: block; width: 40px; text-align: center; color: var(--faint); }
+  .heat tr.on th { color: var(--text); }
+  .heat tr.on td button { box-shadow: inset 0 0 0 1px var(--text); }
+
+  /* Idea checker */
+  .idea-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+  .idea-form .field { margin: 0; }
+  .go { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+  .go:hover { filter: brightness(1.1); }
+  .result { margin-top: 16px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; }
+  .big { font-size: 48px; font-weight: 750; line-height: 1; letter-spacing: -0.02em; }
+  .big small { font-size: 16px; color: var(--muted); font-weight: 500; }
+  .of { color: var(--muted); font-size: 12px; margin: 6px 0 10px; }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .fact { background: var(--panel-2); border-radius: 8px; padding: 10px 12px; }
+  .fact b { display: block; font-size: 17px; }
+  .fact span { font-size: 12px; color: var(--muted); }
+  .price-line { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  table.rivals { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+  .rivals th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .rivals td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  .rivals .r { text-align: right; }
+  .rivals tr:last-child td { border-bottom: 0; }
+
+  /* Method */
+  .method { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+  .method h3 { font-size: 13px; font-weight: 650; margin-bottom: 4px; }
+  .method p, .method li { color: var(--muted); font-size: 13px; max-width: 68ch; }
+  .method ul { padding-left: 18px; }
+  .weights { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 8px 0 6px; }
+  footer { color: var(--faint); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 1100px) {
+    .row2 { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 14px 16px; }
+    .logo { margin-bottom: 12px; }
+    .filters-box > summary {
+      display: flex; justify-content: space-between; cursor: pointer; list-style: none; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+    }
+    .filters-box > summary::after { content: "Show"; color: var(--muted); font-weight: 400; }
+    .filters-box[open] > summary { margin-bottom: 12px; }
+    .filters-box[open] > summary::after { content: "Hide"; }
+    .note { display: none; }
+    .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+    .filters fieldset, .filters .reset { grid-column: 1 / -1; }
+    main { padding: 18px 16px 40px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .idea-form { grid-template-columns: 1fr 1fr; }
+    .result { grid-template-columns: 1fr; }
+    .method { grid-template-columns: 1fr; }
+    .rank button { grid-template-columns: 20px minmax(0, 1fr) 34px; }
+    .rank .bar { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bar i, .pair .b { transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside aria-label="Filters">
+    <div class="logo"><span class="logo-mark"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 10h14L9 22h14" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>ZoRecc</div>
+    <details class="filters-box" id="filtersBox" open>
+    <summary>Filters</summary>
+    <div class="filters">
+      <div class="field"><label for="fArea">Area</label><select id="fArea"></select></div>
+      <div class="field"><label for="fCuisine">Cuisine</label><select id="fCuisine"></select></div>
+      <div class="field"><label for="fBudget">Typical price for two</label>
+        <select id="fBudget">
+          <option value="">Any price</option>
+          <option value="300">Up to ₹300</option>
+          <option value="600">Up to ₹600</option>
+          <option value="1000">Up to ₹1,000</option>
+          <option value="1500">Up to ₹1,500</option>
+        </select>
+      </div>
+      <fieldset class="field"><legend>Verdict</legend><div id="fVerdicts"></div></fieldset>
+      <button class="reset" id="reset" type="button">Clear filters</button>
+    </div>
+    </details>
+    <p class="note" id="note"></p>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 id="title">Where to open what in Bangalore</h1>
+        <p class="sub" id="sub"></p>
+      </div>
+      <button class="theme" id="theme" type="button" aria-label="Switch colour theme">Light theme</button>
+    </div>
+
+    <section class="kpis" id="kpis" aria-label="Key numbers"></section>
+
+    <div class="row2">
+      <section class="panel" aria-labelledby="hTop">
+        <div class="panel-head">
+          <div><h2 id="hTop">Top opportunities</h2><p class="hint">Highest scores for the current filters. Select one to check it.</p></div>
+        </div>
+        <ol class="rank" id="rank"></ol>
+      </section>
+      <section class="panel" aria-labelledby="hBands">
+        <div class="panel-head">
+          <div><h2 id="hBands">Demand by price band</h2><p class="hint" id="bandsHint"></p></div>
+          <div class="legend"><span style="--c: var(--faint)">Restaurants</span><span style="--c: var(--accent)">Median votes</span></div>
+        </div>
+        <div class="bands" id="bands"></div>
+        <p class="insight" id="bandInsight"></p>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="hHeat">
+      <div class="panel-head">
+        <div><h2 id="hHeat">Score by area and cuisine</h2><p class="hint">Darker means a better opening. Select a cell to check that idea. Blank means too few restaurants in the area to compare.</p></div>
+      </div>
+      <div class="heat-wrap"><table class="heat" id="heat"></table></div>
+    </section>
+
+    <section class="panel" id="idea" aria-labelledby="hIdea">
+      <div class="panel-head">
+        <div><h2 id="hIdea">Check an idea</h2><p class="hint">"I want to open a ___ place in ___ for about ₹___ for two."</p></div>
+      </div>
+      <form class="idea-form" id="ideaForm">
+        <div class="field"><label for="iCuisine">Cuisine</label><select id="iCuisine"></select></div>
+        <div class="field"><label for="iArea">Area</label><select id="iArea"></select></div>
+        <div class="field"><label for="iCost">Price for two (₹, optional)</label><input id="iCost" type="number" min="50" step="50" placeholder="e.g. 400"></div>
+        <button class="go" type="submit">Check</button>
+      </form>
+      <div id="ideaResult" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="hMethod">
+      <div class="panel-head"><h2 id="hMethod">How the score works</h2></div>
+      <div class="method" id="method"></div>
+    </section>
+
+    <footer>
+      <span>Data: Zomato Bangalore Restaurants (Kaggle), a March 2019 snapshot. Votes stand in for demand.</span>
+      <span>Built with <a href="https://github.com/achalrajyaguru/ZoRecc">ZoRecc</a> by Achal Rajyaguru</span>
+    </footer>
+  </main>
+</div>
+
+<script>
+const D = /*__ZORECC_DATA__*/null;
+
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => (n == null ? "–" : Number(n).toLocaleString("en-IN"));
+  const rupee = (n) => (n == null ? "–" : "₹" + fmt(n));
+  const pct = (x) => (x == null ? "–" : Math.round(x * 100) + "%");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const VCOL = ["var(--v0)", "var(--v1)", "var(--v2)", "var(--v3)", "var(--v4)"];
+  const VSHORT = ["Gap: loved, under-served", "Gap, pricey for the area", "Open field, niche taste", "Crowded, beatable", "Crowded, strong players"];
+
+  // Unpack the compact score rows into objects once.
+  const rows = D.scores.map((r) => ({
+    area: r[0], cuisine: r[1], score: r[2], verdict: r[3], local: r[4], expected: r[5],
+    localRating: r[6], cityRating: r[7], cityVotes: r[8], cityCost: r[9], areaCost: r[10], rivals: r[11],
+  }));
+  const byPair = new Map(rows.map((r) => [r.area + ":" + r.cuisine, r]));
+  const rankOf = new Map(rows.map((r, i) => [r, i + 1]));
+  const lo = Math.min(...rows.map((r) => r.score));
+  const hi = Math.max(...rows.map((r) => r.score));
+
+  const state = { area: "", cuisine: "", budget: "", verdicts: new Set([0, 1, 2, 3, 4]) };
+
+  // Filters start folded on phones so the numbers come first.
+  if (matchMedia("(max-width: 860px)").matches) $("filtersBox").open = false;
+
+  // ---------- Theme ----------
+  const themeBtn = $("theme");
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    themeBtn.textContent = t === "light" ? "Dark theme" : "Light theme";
+    try { localStorage.setItem("zorecc-theme", t); } catch (e) { /* private mode */ }
+  }
+  let saved = null;
+  try { saved = localStorage.getItem("zorecc-theme"); } catch (e) { /* ignore */ }
+  setTheme(saved || "dark");
+  themeBtn.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+
+  // ---------- Filters ----------
+  const opt = (v, label) => `<option value="${esc(v)}">${esc(label)}</option>`;
+  const areaOpts = D.areas.map((a, i) => opt(i, a.name)).join("");
+  const cuisineOpts = D.cuisines.map((c, i) => opt(i, c)).join("");
+  $("fArea").innerHTML = opt("", "All areas") + areaOpts;
+  $("fCuisine").innerHTML = opt("", "All cuisines") + cuisineOpts;
+  $("iArea").innerHTML = areaOpts;
+  $("iCuisine").innerHTML = cuisineOpts;
+  $("fVerdicts").innerHTML = VSHORT.map((v, i) =>
+    `<label class="check"><input type="checkbox" value="${i}" checked><span class="swatch" style="background:${VCOL[i]}"></span><span>${v}</span></label>`).join("");
+
+  $("fArea").addEventListener("change", (e) => { state.area = e.target.value; render(); });
+  $("fCuisine").addEventListener("change", (e) => { state.cuisine = e.target.value; render(); });
+  $("fBudget").addEventListener("change", (e) => { state.budget = e.target.value; render(); });
+  $("fVerdicts").addEventListener("change", (e) => {
+    const v = Number(e.target.value);
+    e.target.checked ? state.verdicts.add(v) : state.verdicts.delete(v);
+    render();
+  });
+  $("reset").addEventListener("click", () => {
+    state.area = state.cuisine = state.budget = "";
+    state.verdicts = new Set([0, 1, 2, 3, 4]);
+    $("fArea").value = $("fCuisine").value = $("fBudget").value = "";
+    document.querySelectorAll("#fVerdicts input").forEach((i) => (i.checked = true));
+    render();
+  });
+
+  const m = D.meta;
+  $("sub").textContent = `Opportunity scores for ${m.areas} neighbourhoods × ${m.cuisines} cuisines, from ${fmt(m.restaurants)} restaurants listed on Zomato (${m.snapshot} snapshot).`;
+  $("note").textContent = `${fmt(m.restaurants)} restaurants after removing duplicate listings (the raw file has 51,717 rows). Areas with fewer than 60 restaurants and cuisines with fewer than 30 are left out of the scores.`;
+
+  function filtered() {
+    return rows.filter((r) =>
+      (state.area === "" || r.area === Number(state.area)) &&
+      (state.cuisine === "" || r.cuisine === Number(state.cuisine)) &&
+      (state.budget === "" || (r.cityCost != null && r.cityCost <= Number(state.budget))) &&
+      state.verdicts.has(r.verdict));
+  }
+
+  // ---------- KPIs ----------
+  function renderKpis() {
+    const a = state.area === "" ? null : D.areas[Number(state.area)];
+    const s = a || D.city;
+    const delta = (val, base, fmtFn, higherIsGood) => {
+      if (!a || val == null || base == null) return "All scored areas";
+      const d = val - base;
+      if (Math.abs(d) < 1e-9) return "Same as the city";
+      const cls = (d > 0) === higherIsGood ? "up" : "down";
+      return `<span class="${cls}">${d > 0 ? "+" : "−"}${fmtFn(Math.abs(d))}</span> vs city`;
+    };
+    const tiles = [
+      ["Restaurants", fmt(s.restaurants), a ? `${pct(s.restaurants / D.city.restaurants)} of the city` : "All scored areas"],
+      ["Median price for two", rupee(s.cost), delta(s.cost, D.city.cost, rupee, true)],
+      ["Median rating", s.rating == null ? "–" : s.rating.toFixed(1), delta(s.rating, D.city.rating, (x) => x.toFixed(1), true)],
+      ["Take online orders", pct(s.online), delta(s.online, D.city.online, (x) => Math.round(x * 100) + " pts", true)],
+    ];
+    $("kpis").innerHTML = tiles.map(([l, v, d]) =>
+      `<div class="panel kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="delta">${d}</div></div>`).join("");
+  }
+
+  // ---------- Ranked list ----------
+  function renderRank(list) {
+    const top = list.slice(0, 12);
+    if (!top.length) { $("rank").innerHTML = `<li class="empty">No ideas match these filters.</li>`; return; }
+    $("rank").innerHTML = top.map((r, i) => `
+      <li><button type="button" data-a="${r.area}" data-c="${r.cuisine}">
+        <span class="n">${i + 1}</span>
+        <span class="what"><b>${esc(D.cuisines[r.cuisine])}</b> <span>in ${esc(D.areas[r.area].name)}</span>
+          <span class="meta"><span class="chip" style="--c:${VCOL[r.verdict]}">${VSHORT[r.verdict]}</span> &nbsp;${r.local} local vs ${r.expected} expected</span></span>
+        <span class="bar"><i style="width:${r.score}%"></i></span>
+        <span class="score">${r.score}</span>
+      </button></li>`).join("");
+  }
+  $("rank").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-a]");
+    if (b) openIdea(Number(b.dataset.a), Number(b.dataset.c));
+  });
+
+  // ---------- Price bands ----------
+  const bandLabel = (l) => (l.startsWith("under") ? "Under ₹" + l.slice(6) : "₹" + l);
+  function renderBands() {
+    const a = state.area === "" ? null : D.areas[Number(state.area)];
+    const bands = (a || D.city).bands;
+    $("bandsHint").textContent = a ? `${a.name}: where restaurants are priced, and where diners vote.` : "All scored areas: where restaurants are priced, and where diners vote.";
+    const maxN = Math.max(...bands.map((b) => b[1]), 1);
+    const maxV = Math.max(...bands.map((b) => b[2] || 0), 1);
+    $("bands").innerHTML = bands.map(([label, n, v]) => `
+      <div class="band-row"><span class="lbl">${bandLabel(label)}</span>
+        <div class="pair">
+          <div><span class="b supply" style="width:${(85 * n) / maxN}%"></span><span>${fmt(n)}</span></div>
+          <div><span class="b demand" style="width:${(85 * (v || 0)) / maxV}%"></span><span>${fmt(v)}</span></div>
+        </div></div>`).join("");
+    // Plain-language read: where votes per restaurant peak vs where most places are.
+    const busiest = bands.reduce((x, y) => ((y[2] || 0) > (x[2] || 0) ? y : x));
+    const crowded = bands.reduce((x, y) => (y[1] > x[1] ? y : x));
+    const total = bands.reduce((s, b) => s + b[1], 0) || 1;
+    $("bandInsight").innerHTML = busiest[0] === crowded[0]
+      ? `Most places and most votes are both at <b>${bandLabel(busiest[0])}</b>: the busiest and the most crowded price point.`
+      : `Diners vote most at <b>${bandLabel(busiest[0])}</b> (median ${fmt(busiest[2])} votes), but only ${pct(busiest[1] / total)} of places are priced there. Most places sit at ${bandLabel(crowded[0])}.`;
+  }
+
+  // ---------- Heatmap ----------
+  function renderHeat() {
+    // Columns: the 20 cuisines with the most restaurants, plus the filtered one.
+    const count = new Map();
+    rows.forEach((r) => count.set(r.cuisine, (count.get(r.cuisine) || 0) + r.local));
+    let cols = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map((e) => e[0]);
+    if (state.cuisine !== "" && !cols.includes(Number(state.cuisine))) cols = [Number(state.cuisine), ...cols.slice(0, 19)];
+    const areaOrder = D.areas.map((a, i) => i).sort((x, y) => D.areas[y].restaurants - D.areas[x].restaurants);
+    const head = `<thead><tr><th>Area</th>${cols.map((c) => `<th scope="col"><span>${esc(D.cuisines[c])}</span></th>`).join("")}</tr></thead>`;
+    const body = areaOrder.map((ai) => {
+      const on = state.area !== "" && Number(state.area) === ai ? ' class="on"' : "";
+      const cells = cols.map((ci) => {
+        const r = byPair.get(ai + ":" + ci);
+        if (!r) return `<td><span class="none" aria-label="not scored">·</span></td>`;
+        // Stretch the colour over the real score range so differences show.
+        const t = (r.score - lo) / Math.max(1, hi - lo);
+        const p = Math.round(4 + 96 * t * t);
+        return `<td><button type="button" class="${t >= 0.55 ? "hot" : ""}" style="--p:${p}%" data-a="${ai}" data-c="${ci}"
+          aria-label="${esc(D.cuisines[ci])} in ${esc(D.areas[ai].name)}: score ${r.score}, ${VSHORT[r.verdict]}" title="${esc(D.cuisines[ci])} in ${esc(D.areas[ai].name)}: ${r.score} · ${VSHORT[r.verdict]}">${r.score}</button></td>`;
+      }).join("");
+      return `<tr${on}><th scope="row">${esc(D.areas[ai].name)}</th>${cells}</tr>`;
+    }).join("");
+    $("heat").innerHTML = head + `<tbody>${body}</tbody>`;
+  }
+  $("heat").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-a]");
+    if (b) openIdea(Number(b.dataset.a), Number(b.dataset.c));
+  });
+
+  // ---------- Idea checker ----------
+  function openIdea(a, c) {
+    $("iArea").value = a;
+    $("iCuisine").value = c;
+    showIdea();
+    $("idea").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
+  function showIdea() {
+    const a = Number($("iArea").value), c = Number($("iCuisine").value);
+    const cost = Number($("iCost").value) || null;
+    const r = byPair.get(a + ":" + c);
+    const out = $("ideaResult");
+    if (!r) {
+      out.innerHTML = `<p class="empty">Not enough data to score ${esc(D.cuisines[c])} in ${esc(D.areas[a].name)}: the area is too small for this cuisine to be expected there.</p>`;
+      return;
+    }
+    const rivals = r.rivals.map((i) => D.rivals[i]);
+    let priceLine = "";
+    if (cost && rivals.length) {
+      const less = rivals.filter((x) => x[4] != null && x[4] < cost).length;
+      const more = rivals.filter((x) => x[4] != null && x[4] > cost).length;
+      priceLine = `<p class="price-line">At ${rupee(cost)} for two: ${less} of the top ${rivals.length} local rivals charge less, ${more} charge more. ${esc(D.cuisines[c])} usually costs ${rupee(r.cityCost)} in the city; ${esc(D.areas[a].name)} spends ${rupee(r.areaCost)} on a typical meal.</p>`;
+    } else {
+      priceLine = `<p class="price-line">${esc(D.cuisines[c])} usually costs ${rupee(r.cityCost)} for two across the city; a typical meal in ${esc(D.areas[a].name)} costs ${rupee(r.areaCost)}.</p>`;
+    }
+    out.innerHTML = `
+      <div class="result">
+        <div>
+          <div class="big">${r.score}<small> / 100</small></div>
+          <p class="of">#${fmt(rankOf.get(r))} of ${fmt(rows.length)} ideas</p>
+          <span class="chip" style="--c:${VCOL[r.verdict]}">${esc(D.verdicts[r.verdict])}</span>
+        </div>
+        <div>
+          <div class="facts">
+            <div class="fact"><b>${r.local} / ${r.expected}</b><span>local places / expected from the city mix</span></div>
+            <div class="fact"><b>${r.localRating == null ? "none yet" : r.localRating.toFixed(1)}</b><span>median rating of local rivals</span></div>
+            <div class="fact"><b>${r.cityRating == null ? "–" : r.cityRating.toFixed(1)}</b><span>what this cuisine usually gets</span></div>
+            <div class="fact"><b>${fmt(r.cityVotes)}</b><span>median votes, city-wide</span></div>
+          </div>
+          ${priceLine}
+        </div>
+      </div>
+      ${rivals.length ? `<table class="rivals"><thead><tr><th>Who you'd be up against</th><th>Format</th><th class="r">Rating</th><th class="r">Votes</th><th class="r">Price for two</th></tr></thead><tbody>
+        ${rivals.map((x) => `<tr><td>${esc(x[0])}</td><td>${esc(x[1] || "")}</td><td class="r">${x[2] == null ? "–" : x[2].toFixed(1)}</td><td class="r">${fmt(x[3])}</td><td class="r">${rupee(x[4])}</td></tr>`).join("")}
+      </tbody></table>` : `<p class="price-line">No local ${esc(D.cuisines[c])} places at all: you'd be first.</p>`}`;
+  }
+  $("ideaForm").addEventListener("submit", (e) => { e.preventDefault(); showIdea(); });
+
+  // ---------- Method ----------
+  const W = m.weights;
+  const wcol = { scarcity: "var(--v0)", appetite: "var(--accent)", heat: "var(--v2)", weak_rivals: "var(--v3)" };
+  $("method").innerHTML = `
+    <div>
+      <h3>Four signals, blended</h3>
+      <div class="weights">${Object.entries(W).map(([k, v]) => `<span style="width:${v * 100}%;background:${wcol[k]}" title="${k}"></span>`).join("")}</div>
+      <ul>
+        <li><b>Scarcity (${pct(W.scarcity)})</b>: fewer local places than the city-wide mix predicts for an area that size.</li>
+        <li><b>Appetite (${pct(W.appetite)})</b>: the cuisine's median votes and rating across the city, compared with a typical cuisine.</li>
+        <li><b>Area heat (${pct(W.heat)})</b>: how busy the neighbourhood's restaurants are overall.</li>
+        <li><b>Weak rivals (${pct(W.weak_rivals)})</b>: local places rated below what the cuisine usually gets.</li>
+      </ul>
+      <p style="margin-top:8px">Each signal becomes a percentile across all ${fmt(m.pairs)} pairs, then <b>price fit</b> scales the result: a cuisine that usually costs far more or less than what the area spends is held back (about half the score at double the price).</p>
+    </div>
+    <div>
+      <h3>What it can't tell you</h3>
+      <ul>
+        <li>It's a 2019 snapshot. Bangalore's food scene has changed since, so treat it as a way to shortlist, not a final answer.</li>
+        <li>Votes stand in for demand because there are no sales or footfall numbers. Delivery-heavy places collect fewer votes than dine-in ones.</li>
+        <li>Rent, foot traffic, licences and your own skills matter as much as any of this.</li>
+        <li>Scores are relative: 70 means better than most other ideas here, not a 70% chance of success.</li>
+      </ul>
+      <p style="margin-top:8px">Code, tests and the full method: <a href="https://github.com/achalrajyaguru/ZoRecc">github.com/achalrajyaguru/ZoRecc</a>.</p>
+    </div>`;
+
+  function render() {
+    const list = filtered();
+    renderKpis();
+    renderRank(list);
+    renderBands();
+    renderHeat();
+  }
+
+  render();
+  // Start the checker on the top idea so the panel is never empty.
+  if (rows.length) { $("iArea").value = rows[0].area; $("iCuisine").value = rows[0].cuisine; showIdea(); }
+})();
+</script>
+</body>
+</html>

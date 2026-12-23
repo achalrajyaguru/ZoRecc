@@ -24,5 +24,8 @@ zorecc = "zorecc.cli:main"
 [tool.setuptools]
 packages = ["zorecc"]
 
+[tool.setuptools.package-data]
+zorecc = ["site_template.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
