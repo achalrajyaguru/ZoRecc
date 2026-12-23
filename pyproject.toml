@@ -18,6 +18,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 
+[project.scripts]
+zorecc = "zorecc.cli:main"
+
 [tool.setuptools]
 packages = ["zorecc"]
 
